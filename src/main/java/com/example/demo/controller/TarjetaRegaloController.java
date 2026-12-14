@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +25,6 @@ public class TarjetaRegaloController {
             new BigDecimal("50000"),
             new BigDecimal("100000")
     );
-    private static final char[] CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final TarjetaRegaloRepository tarjetas;
     private final UsuarioRepository usuarios;
@@ -39,12 +36,11 @@ public class TarjetaRegaloController {
         this.auth = auth;
     }
 
-    public record PurchaseRequest(BigDecimal monto) {}
     public record RedeemRequest(String codigo) {}
     public record CatalogItem(BigDecimal monto, String nombre, String descripcion) {}
     public record UserSummary(Long id, String nombre, String email, String rol, BigDecimal saldo, String authProvider) {}
-    public record GiftCardView(Long id, String codigo, BigDecimal monto, String estado,
-                               LocalDateTime fechaCompra, LocalDateTime fechaCanje, String canjeadoPor) {}
+    public record GiftCardView(Long id, BigDecimal monto, String estado, LocalDateTime fechaCompra,
+                               LocalDateTime fechaCanje, String canjeadoPor, Long pedidoId) {}
 
     @GetMapping("/catalogo")
     public ResponseEntity<?> catalog() {
@@ -69,44 +65,12 @@ public class TarjetaRegaloController {
         return ResponseEntity.ok(result);
     }
 
+    /** La compra directa dejó de estar disponible: las tarjetas se agregan al carrito y el código nace al pagar el pedido. */
     @PostMapping("/comprar")
-    @Transactional
-    public ResponseEntity<?> purchase(@RequestBody PurchaseRequest input, HttpSession session) {
-        Usuario sessionUser = auth.currentUser(session);
-        if (sessionUser == null) return unauthorized("Inicia sesión para comprar una tarjeta de regalo.");
-        if (!isCustomer(sessionUser)) return forbidden("Solo las cuentas Cliente pueden comprar tarjetas de regalo.");
-        if (input == null || input.monto() == null || DENOMINACIONES.stream().noneMatch(value -> value.compareTo(input.monto()) == 0)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Selecciona uno de los montos disponibles en el catálogo."));
-        }
-
-        Usuario buyer = usuarios.findByIdForUpdate(sessionUser.getId()).orElse(null);
-        if (buyer == null) return unauthorized("La cuenta ya no está disponible. Vuelve a iniciar sesión.");
-        if (!isCustomer(buyer)) return forbidden("Solo las cuentas Cliente pueden comprar tarjetas de regalo.");
-        BigDecimal balance = buyer.getSaldo() == null ? BigDecimal.ZERO : buyer.getSaldo();
-        BigDecimal amount = DENOMINACIONES.stream().filter(value -> value.compareTo(input.monto()) == 0).findFirst().orElseThrow();
-        if (balance.compareTo(amount) < 0) {
-            return ResponseEntity.status(402).body(Map.of(
-                    "message", "No tienes saldo suficiente para comprar esta tarjeta.",
-                    "saldoActual", balance,
-                    "montoTarjeta", amount));
-        }
-
-        TarjetaRegalo card = new TarjetaRegalo();
-        card.setCodigo(generateUniqueCode());
-        card.setMonto(amount);
-        card.setEstado("ACTIVA");
-        card.setComprador(buyer);
-        card.setFechaCompra(LocalDateTime.now());
-
-        buyer.setSaldo(balance.subtract(amount));
-        usuarios.saveAndFlush(buyer);
-        TarjetaRegalo saved = tarjetas.saveAndFlush(card);
-
-        return ResponseEntity.status(201).body(Map.of(
-                "tarjeta", view(saved),
-                "user", safeUser(buyer, session),
-                "message", "Tarjeta de regalo creada correctamente. Guarda el código para canjearlo.",
-                "saldoRestante", buyer.getSaldo()));
+    public ResponseEntity<?> purchaseDisabled() {
+        return ResponseEntity.status(410).body(Map.of(
+                "message", "Las tarjetas de regalo ahora se agregan al carrito. El código se genera al confirmar el pedido."
+        ));
     }
 
     @PostMapping("/canjear")
@@ -165,21 +129,8 @@ public class TarjetaRegaloController {
 
     private GiftCardView view(TarjetaRegalo card) {
         String redeemedBy = card.getCanjeadoPor() == null ? null : card.getCanjeadoPor().getNombre();
-        return new GiftCardView(card.getId(), card.getCodigo(), card.getMonto(), card.getEstado(),
-                card.getFechaCompra(), card.getFechaCanje(), redeemedBy);
-    }
-
-    private String generateUniqueCode() {
-        for (int attempt = 0; attempt < 20; attempt++) {
-            String code = "LUP-" + randomPart(4) + "-" + randomPart(4) + "-" + randomPart(4);
-            if (!tarjetas.existsByCodigo(code)) return code;
-        }
-        throw new IllegalStateException("No se pudo generar un código único de tarjeta de regalo. Inténtalo de nuevo.");
-    }
-
-    private String randomPart(int length) {
-        StringBuilder result = new StringBuilder(length);
-        for (int i = 0; i < length; i++) result.append(CODE_ALPHABET[RANDOM.nextInt(CODE_ALPHABET.length)]);
-        return result.toString();
+        Long orderId = card.getPedido() == null ? null : card.getPedido().getId();
+        return new GiftCardView(card.getId(), card.getMonto(), card.getEstado(),
+                card.getFechaCompra(), card.getFechaCanje(), redeemedBy, orderId);
     }
 }

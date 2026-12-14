@@ -2,7 +2,7 @@ package com.example.demo.config;
 
 import com.example.demo.model.Usuario;
 import com.example.demo.service.GoogleAccountService;
-import com.example.demo.service.GoogleCartMigrationService;
+import com.example.demo.service.CartMigrationService;
 import com.example.demo.service.SessionAuth;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,12 +22,12 @@ import java.io.IOException;
 public class GoogleOAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private static final Logger log = LoggerFactory.getLogger(GoogleOAuth2SuccessHandler.class);
     private final GoogleAccountService accounts;
-    private final GoogleCartMigrationService cartMigration;
+    private final CartMigrationService cartMigration;
     private final String frontendUrl;
 
     public GoogleOAuth2SuccessHandler(
             GoogleAccountService accounts,
-            GoogleCartMigrationService cartMigration,
+            CartMigrationService cartMigration,
             @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl) {
         this.accounts = accounts;
         this.cartMigration = cartMigration;

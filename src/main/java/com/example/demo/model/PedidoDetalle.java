@@ -2,6 +2,8 @@ package com.example.demo.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "pedido_detalles")
@@ -12,7 +14,7 @@ public class PedidoDetalle {
     @JoinColumn(name = "pedido_id", nullable = false)
     private Pedido pedido;
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "producto_id")
+    @JoinColumn(name = "producto_id", nullable = true, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private Producto producto;
     @Column(name = "nombre_producto", length = 150)
     private String nombreProducto;
@@ -27,6 +29,10 @@ public class PedidoDetalle {
     private BigDecimal precioLegacy;
     @Column(name = "imagen_producto", columnDefinition = "TEXT")
     private String imagenProducto;
+    @Column(name = "tipo_articulo", nullable = false, length = 20)
+    private String tipoArticulo = "PRODUCTO";
+    @OneToMany(mappedBy = "detalle", fetch = FetchType.LAZY)
+    private List<TarjetaRegalo> tarjetasRegalo = new ArrayList<>();
 
     public PedidoDetalle() {}
     public Long getId(){return id;} public void setId(Long id){this.id=id;}
@@ -38,4 +44,6 @@ public class PedidoDetalle {
     public BigDecimal getPrecioUnitario(){return precioUnitario != null ? precioUnitario : precioLegacy;}
     public void setPrecioUnitario(BigDecimal precioUnitario){this.precioUnitario=precioUnitario; this.precioLegacy=precioUnitario;}
     public String getImagenProducto(){return imagenProducto;} public void setImagenProducto(String imagenProducto){this.imagenProducto=imagenProducto;}
+    public String getTipoArticulo(){return tipoArticulo;} public void setTipoArticulo(String tipoArticulo){this.tipoArticulo=tipoArticulo;}
+    public List<TarjetaRegalo> getTarjetasRegalo(){return tarjetasRegalo;} public void setTarjetasRegalo(List<TarjetaRegalo> value){this.tarjetasRegalo=value;}
 }

@@ -36,6 +36,14 @@ public class TarjetaRegalo {
     @Column(name = "fecha_canje")
     private LocalDateTime fechaCanje;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pedido_id", nullable = true, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
+    private Pedido pedido;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pedido_detalle_id", nullable = true, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
+    private PedidoDetalle detalle;
+
     public TarjetaRegalo() {}
 
     @PrePersist
@@ -60,4 +68,8 @@ public class TarjetaRegalo {
     public void setFechaCompra(LocalDateTime fechaCompra) { this.fechaCompra = fechaCompra; }
     public LocalDateTime getFechaCanje() { return fechaCanje; }
     public void setFechaCanje(LocalDateTime fechaCanje) { this.fechaCanje = fechaCanje; }
+    public Pedido getPedido() { return pedido; }
+    public void setPedido(Pedido pedido) { this.pedido = pedido; }
+    public PedidoDetalle getDetalle() { return detalle; }
+    public void setDetalle(PedidoDetalle detalle) { this.detalle = detalle; }
 }

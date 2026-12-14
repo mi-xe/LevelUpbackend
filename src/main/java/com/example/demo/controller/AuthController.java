@@ -1,11 +1,10 @@
 package com.example.demo.controller;
 
-import com.example.demo.model.CarritoItem;
 import com.example.demo.model.Usuario;
-import com.example.demo.repository.CarritoItemRepository;
 import com.example.demo.repository.UsuarioRepository;
 import com.example.demo.service.PasswordUtil;
 import com.example.demo.service.SessionAuth;
+import com.example.demo.service.CartMigrationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.dao.DataAccessException;
@@ -24,11 +23,11 @@ import java.util.Map;
 public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private final UsuarioRepository usuarios;
-    private final CarritoItemRepository carrito;
+    private final CartMigrationService cartMigration;
     private final SessionAuth auth;
 
-    public AuthController(UsuarioRepository usuarios, CarritoItemRepository carrito, SessionAuth auth) {
-        this.usuarios = usuarios; this.carrito = carrito; this.auth = auth;
+    public AuthController(UsuarioRepository usuarios, CartMigrationService cartMigration, SessionAuth auth) {
+        this.usuarios = usuarios; this.cartMigration = cartMigration; this.auth = auth;
     }
 
     public record Credentials(String nombre, String email, String password) {}
@@ -113,18 +112,7 @@ public class AuthController {
         session.setAttribute(SessionAuth.AUTH_PROVIDER, SessionAuth.PROVIDER_YAKARTA);
         session.removeAttribute(SessionAuth.ANONYMOUS_CART_OWNER);
         String userOwner = "USER:" + user.getId();
-        for (CarritoItem item : carrito.findByOwnerKey(oldOwner)) {
-            var existing = carrito.findByOwnerKeyAndProductoId(userOwner, item.getProducto().getId());
-            if (existing.isPresent()) {
-                CarritoItem current = existing.get();
-                current.setCantidad(current.getCantidad() + item.getCantidad());
-                carrito.save(current);
-                carrito.delete(item);
-            } else {
-                item.setOwnerKey(userOwner);
-                carrito.save(item);
-            }
-        }
+        cartMigration.mergeAnonymousCart(oldOwner, userOwner);
         Object provider = session.getAttribute(SessionAuth.AUTH_PROVIDER);
         String authProvider = provider instanceof String value ? value : SessionAuth.PROVIDER_YAKARTA;
         return ResponseEntity.ok(Map.of("user", safe(user, authProvider)));
